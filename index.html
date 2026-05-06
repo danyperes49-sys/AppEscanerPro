@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Escanear Pro - Keller VIP</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        :root { --neon: #00ff85; --gold: #f0810f; --bg: #05080a; --card: #111418; --red: #ff4500; --blue: #007bff; --orange: #ff6b00; }
+        body { background: var(--bg); color: #e1e1e1; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; }
+        
+        .header { background: #161b22; padding: 15px; border-bottom: 2px solid var(--neon); text-align: center; position: sticky; top: 0; z-index: 100; }
+        .header h1 { font-size: 1.2rem; color: var(--neon); margin: 0; text-transform: uppercase; letter-spacing: 2px; }
+
+        .sport-selector { display: flex; justify-content: space-around; background: #0d1117; padding: 10px; border-bottom: 1px solid #30363d; }
+        .sport-btn { font-size: 0.7rem; font-weight: bold; padding: 8px 12px; border-radius: 20px; cursor: pointer; border: 1px solid #30363d; opacity: 0.6; }
+        .sport-btn.active { opacity: 1; border-color: var(--neon); color: var(--neon); background: rgba(0,255,133,0.1); }
+
+        .menu-scroll { padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 250px; overflow-y: auto; background: #0d1117; border-bottom: 1px solid #30363d; }
+        .list-item { background: var(--card); padding: 12px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; border: 1px solid #30363d; transition: 0.2s; }
+        .list-item.active { border-color: var(--neon); background: rgba(0, 255, 133, 0.1); transform: scale(1.02); }
+        .list-item .name { font-weight: bold; font-size: 0.8rem; }
+        .list-item .reg { font-size: 0.6rem; color: #8b949e; display: block; text-transform: uppercase; }
+        .badge { background: var(--red); color: white; font-size: 0.55rem; padding: 2px 5px; border-radius: 4px; font-weight: bold; }
+
+        #results { padding: 15px; }
+        .match-card { background: var(--card); border-radius: 15px; padding: 15px; margin-bottom: 12px; border-top: 4px solid #30363d; position: relative; }
+        .is-hot { border-top-color: var(--gold); box-shadow: 0 0 15px rgba(240, 129, 15, 0.2); }
+        .score-row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; }
+        .score { font-size: 1.5rem; font-weight: 900; color: var(--gold); }
+        
+        .loading { text-align: center; color: #8b949e; font-size: 0.8rem; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="header"><h1>ESCANEAR PRO</h1></div>
+
+    <div class="sport-selector">
+        <div class="sport-btn active" onclick="setSport('soccer', this)">⚽ FÚTBOL</div>
+        <div class="sport-btn" onclick="setSport('basketball', this)">🏀 BASKET</div>
+        <div class="sport-btn" onclick="setSport('baseball', this)">⚾ MLB</div>
+    </div>
+
+    <div id="league-menu" class="menu-scroll"></div>
+
+    <div id="results"><div class="loading">Iniciando sistema de escaneo...</div></div>
+
+    <script>
+        const API_KEY = "4b1ecc5c5ea39aa26ea3e629ffac7ef4";
+        let currentSport = 'soccer';
+        let currentLeague = 13;
+
+        const leagues = {
+            soccer: [
+                {id: 13, name: "Copa Libertadores", reg: "Conmebol"},
+                {id: 11, name: "Copa Sudamericana", reg: "Conmebol"},
+                {id: 71, name: "Serie A (Brasileirão)", reg: "Brasil"},
+                {id: 39, name: "Premier League", reg: "Inglaterra"},
+                {id: 140, name: "La Liga", reg: "España"},
+                {id: 78, name: "Bundesliga", reg: "Alemania"},
+                {id: 135, name: "Serie A", reg: "Italia"},
+                {id: 2, name: "Champions League", reg: "Europa"}
+            ],
+            basketball: [
+                {id: 12, name: "NBA", reg: "USA"},
+                {id: 117, name: "NBB", reg: "Brasil"},
+                {id: 145, name: "EuroLeague", reg: "Europa"}
+            ],
+            baseball: [
+                {id: 1, name: "MLB", reg: "USA"}
+            ]
+        };
+
+        function setSport(sport, el) {
+            currentSport = sport;
+            document.querySelectorAll('.sport-btn').forEach(b => b.classList.remove('active'));
+            el.classList.add('active');
+            renderMenu();
+        }
+
+        function renderMenu() {
+            const menu = document.getElementById('league-menu');
+            const list = leagues[currentSport];
+            menu.innerHTML = list.map((l, index) => `
+                <div class="list-item ${l.id === currentLeague ? 'active' : ''}" onclick="cambiar(${l.id}, this)">
+                    <div><span class="reg">${l.reg}</span><span class="name">${l.name}</span></div>
+                    <span class="badge" style="background:${currentSport === 'basketball' ? 'var(--orange)' : (currentSport === 'baseball' ? 'var(--blue)' : 'var(--red)')}">LIVE</span>
+                </div>
+            `).join('');
+            if (!document.querySelector('.list-item.active')) cambiar(list[0].id, menu.children[0]);
+        }
+
+        async function cambiar(id, el) {
+            document.querySelectorAll('.list-item').forEach(i => i.classList.remove('active'));
+            el.classList.add('active');
+            currentLeague = id;
+            document.getElementById('results').innerHTML = '<div class="loading">Buscando Mina de Oro...</div>';
+            await fetchData();
+        }
+
+        async function fetchData() {
+            let url = `https://v3.${currentSport}.api-sports.io/${currentSport === 'soccer' ? 'fixtures' : 'games'}?live=all&league=${currentLeague}`;
+            try {
+                const res = await fetch(url, { headers: { "x-apisports-key": API_KEY } });
+                const data = await res.json();
+                renderResults(data.response);
+            } catch (e) { console.error(e); }
+        }
+
+        function renderResults(items) {
+            const container = document.getElementById('results');
+            if (!items || items.length === 0) {
+                container.innerHTML = '<div class="loading">No hay juegos en vivo ahora.</div>';
+                return;
+            }
+            container.innerHTML = items.map(i => {
+                let scoreH = currentSport === 'soccer' ? i.goals.home : i.scores.home.total;
+                let scoreA = currentSport === 'soccer' ? i.goals.away : i.scores.away.total;
+                let hot = currentSport === 'soccer' && i.fixture.status.elapsed > 25 && (scoreH + scoreA === 0);
+                return `
+                    <div class="match-card ${hot ? 'is-hot' : ''}">
+                        <div style="font-size:0.6rem; color:#8b949e; margin-bottom:5px;">${currentSport === 'soccer' ? i.fixture.status.elapsed + "'" : 'LIVE'} - ${currentSport === 'soccer' ? i.league.name : 'MLB/BASKET'}</div>
+                        <div class="score-row">
+                            <div style="width:40%; font-weight:bold; font-size:0.85rem;">${i.teams.home.name}</div>
+                            <div class="score">${scoreH} - ${scoreA}</div>
+                            <div style="width:40%; text-align:right; font-weight:bold; font-size:0.85rem;">${i.teams.away.name}</div>
+                        </div>
+                        ${hot ? '<div style="text-align:center; color:var(--gold); font-size:0.7rem; font-weight:bold; margin-top:5px;">🔥 MINA DE ORO DETECTADA</div>' : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        renderMenu();
+        fetchData();
+        setInterval(fetchData, 60000);
+    </script>
+</body>
+</html>
